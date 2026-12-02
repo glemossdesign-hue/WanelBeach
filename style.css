@@ -80,8 +80,8 @@ dialog.sheet{width:min(960px,94vw);max-height:92svh;padding:0;overflow:hidden;ba
 .sheet select.err{border-color:#ff453a}
 .sheet-body{display:grid;grid-template-columns:1.15fr .85fr;border-top:1px solid rgba(255,255,255,.1);min-height:0;overflow:hidden}
 .cal{padding:1.25rem 1.5rem}
-.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;text-transform:capitalize}
-.cal-head b{font-weight:600}
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem}
+.cal-head b{font-weight:600}.cal-head b::first-letter{text-transform:uppercase}
 .nav-m{width:36px;height:36px;border:0;border-radius:50%;background:none;color:inherit;font-size:1.4rem;cursor:pointer;transition:background .2s}
 .nav-m:hover:not(:disabled){background:rgba(255,255,255,.1)}.nav-m:disabled{opacity:.25;cursor:default}
 .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:.2rem;text-align:center}
