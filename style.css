@@ -60,23 +60,52 @@ section{padding:clamp(4rem,9vw,7.5rem) 6vw}
 .tag{font-size:.72rem;letter-spacing:.22em;opacity:.85}
 @keyframes rise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
 
-/* reserva rápida */
-.booking-wrap{padding:0 4vw;margin-top:-7rem;position:relative;z-index:5}
-.booking{max-width:1000px;margin:0 auto;background:rgba(255,255,255,.78);backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%);border:1px solid rgba(255,255,255,.7);border-radius:var(--r);box-shadow:0 30px 80px rgba(11,42,74,.2);padding:1.5rem;display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;align-items:end}
-.booking label,.lbl{display:flex;flex-direction:column;gap:.4rem;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;font-weight:600;color:var(--mute)}
-.booking select,.booking input{font:500 1rem var(--font);padding:.85rem 1rem;border:1px solid transparent;border-radius:14px;background:rgba(0,0,0,.05);color:var(--ink);width:100%;appearance:none;-webkit-appearance:none}
-.booking .err{border-color:#c0392b}
-.chips-wrap{grid-column:1/-1;display:flex;flex-direction:column;gap:.5rem}
-.chips{display:flex;flex-wrap:wrap;gap:.5rem}
-.chip{font:500 .9rem var(--font);padding:.55rem 1.05rem;border-radius:980px;border:0;background:rgba(0,0,0,.06);color:var(--ink);cursor:pointer;transition:transform .3s var(--ease),background .2s,color .2s}
-.chip:active{transform:scale(.94);transition-duration:.08s}
-.chip.on{background:var(--navy);color:#fff}
-.chip:disabled{opacity:.35;text-decoration:line-through;cursor:not-allowed}
-.chips.err{outline:2px solid #c0392b;outline-offset:4px;border-radius:12px}
-.hint{font-size:.9rem;color:var(--mute)}
-.book-foot{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}
-.sum{font-weight:600;color:var(--navy)}
-.form-msg{grid-column:1/-1;font-size:.92rem;color:var(--navy);min-height:1.2em}
+/* barra de reserva (abre a janela) */
+.booking-wrap{padding:0 4vw;margin-top:-6rem;position:relative;z-index:5}
+.book-bar{max-width:760px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:1rem 1rem 1rem 1.75rem;border-radius:980px;background:rgba(255,255,255,.78);backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%);border:1px solid rgba(255,255,255,.7);box-shadow:0 30px 80px rgba(11,42,74,.2)}
+.book-bar b{display:block;font-size:1.1rem;letter-spacing:-.01em}
+.book-bar span{font-size:.92rem;color:var(--mute)}
+.btn-light{background:#f5f5f7;color:#111}
+
+/* janela de reserva (folha escura: calendário + horários) */
+dialog.sheet{width:min(960px,94vw);max-height:92svh;padding:0;overflow:hidden;background:rgba(28,28,30,.92);color:#f5f5f7;border:1px solid rgba(255,255,255,.1)}
+.sheet form{display:flex;flex-direction:column;gap:0;max-height:92svh}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;padding:1.25rem 1.5rem .5rem}
+.sheet-head h3{margin:0;font-size:1.25rem}
+.sheet .x{position:static;background:rgba(255,255,255,.1);color:#f5f5f7}
+.sheet-pick{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;padding:.5rem 1.5rem 1rem}
+.sheet label,.sheet .lbl{display:flex;flex-direction:column;gap:.35rem;font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;font-weight:600;color:#98989d}
+.sheet select{font:500 1rem var(--font);padding:.75rem 1rem;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.08);color:#f5f5f7;width:100%;appearance:none;-webkit-appearance:none}
+.sheet select option{color:#111}
+.sheet select.err{border-color:#ff453a}
+.sheet-body{display:grid;grid-template-columns:1.15fr .85fr;border-top:1px solid rgba(255,255,255,.1);min-height:0;overflow:hidden}
+.cal{padding:1.25rem 1.5rem}
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;text-transform:capitalize}
+.cal-head b{font-weight:600}
+.nav-m{width:36px;height:36px;border:0;border-radius:50%;background:none;color:inherit;font-size:1.4rem;cursor:pointer;transition:background .2s}
+.nav-m:hover:not(:disabled){background:rgba(255,255,255,.1)}.nav-m:disabled{opacity:.25;cursor:default}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:.2rem;text-align:center}
+.cal-grid .wd{font-size:.8rem;color:#98989d;padding:.4rem 0;font-weight:600}
+.day{aspect-ratio:1;border:0;border-radius:14px;background:none;color:inherit;font:500 1.05rem var(--font);font-variant-numeric:tabular-nums;cursor:pointer;transition:transform .3s var(--ease),background .2s}
+.day:hover:not(:disabled){background:rgba(255,255,255,.1)}
+.day:active:not(:disabled){transform:scale(.92);transition-duration:.08s}
+.day.today{box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)}
+.day.on{background:#f5f5f7;color:#111}
+.day:disabled{opacity:.28;text-decoration:line-through;cursor:not-allowed}
+.times{border-left:1px solid rgba(255,255,255,.1);padding:1.25rem 1.5rem;display:flex;flex-direction:column;gap:.7rem;min-height:0;overflow:auto;max-height:420px}
+.chips{display:flex;flex-direction:column;gap:.55rem}
+.chip{width:100%;font:500 1.05rem var(--font);font-variant-numeric:tabular-nums;padding:.8rem;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.35);color:#f5f5f7;cursor:pointer;transition:transform .3s var(--ease),background .2s}
+.chip:hover:not(:disabled){background:rgba(255,255,255,.08)}
+.chip:active:not(:disabled){transform:scale(.97);transition-duration:.08s}
+.chip.on{background:#e5e5ea;color:#111;border-color:transparent}
+.chip:disabled{opacity:.3;text-decoration:line-through;cursor:not-allowed}
+.chips.err{outline:2px solid #ff453a;outline-offset:4px;border-radius:14px}
+.hint{font-size:.92rem;color:#98989d}
+.sheet-foot{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem 1.5rem;border-top:1px solid rgba(255,255,255,.1)}
+.sum{font-weight:500;margin:0}
+.form-msg{padding:0 1.5rem 1rem;font-size:.92rem}
+.form-msg:empty{padding:0}
+.form-msg .link{color:#64a8ff}
 
 /* sobre */
 .about{display:grid;grid-template-columns:1.1fr 1fr;gap:4rem;align-items:center;max-width:1200px;margin:0 auto}
@@ -156,7 +185,6 @@ dialog input{font:500 1rem var(--font);padding:.85rem 1rem;border:1px solid tran
 .reveal.in{opacity:1;transform:none}
 
 @media(max-width:960px){
-.booking{grid-template-columns:1fr 1fr}
 .grid-2{grid-template-columns:1fr 1fr}
 .about,.location{grid-template-columns:1fr;gap:2rem}
 .about-img{aspect-ratio:16/10}
@@ -171,8 +199,12 @@ section{padding:4rem 5vw}
 .nav nav.open{display:flex}
 .nav nav a,.nav-link{padding:.5rem 0}
 .hero{padding-bottom:10rem}
-.booking{grid-template-columns:1fr;padding:1.1rem}
-.book-foot{flex-direction:column;align-items:stretch}.book-foot .btn{width:100%}
+.book-bar{border-radius:28px}
+dialog.sheet{margin:auto 0 0;width:100%;max-width:100%;border-radius:28px 28px 0 0}
+.sheet-pick{grid-template-columns:1fr}
+.sheet-body{grid-template-columns:1fr;overflow:auto}
+.times{border-left:0;border-top:1px solid rgba(255,255,255,.1);max-height:none;overflow:visible}
+.sheet-foot{flex-wrap:wrap}.sheet-foot .btn{width:100%}
 .grid-2{grid-template-columns:1fr}
 .card-img{height:230px}
 .mosaic{grid-auto-rows:150px}.m1{grid-row:span 1}
@@ -181,5 +213,5 @@ section{padding:4rem 5vw}
 .footer{grid-template-columns:1fr}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:opacity .2s!important}.reveal{opacity:1;transform:none}html{scroll-behavior:auto}}
-@media(prefers-reduced-transparency:reduce){.nav,.nav.solid{background:#1d1d1f;backdrop-filter:none;-webkit-backdrop-filter:none}.booking,dialog{background:#fff;backdrop-filter:none;-webkit-backdrop-filter:none}.btn-glass{background:rgba(0,0,0,.45);backdrop-filter:none}}
-@media(prefers-contrast:more){.booking,dialog{background:#fff;border:2px solid #000}.photo::after{color:#fff}.hint,.about-text p,.card-body p{color:#000}}
+@media(prefers-reduced-transparency:reduce){.nav,.nav.solid{background:#1d1d1f;backdrop-filter:none;-webkit-backdrop-filter:none}.book-bar,dialog:not(.sheet){background:#fff;backdrop-filter:none;-webkit-backdrop-filter:none}dialog.sheet{background:#1c1c1e;backdrop-filter:none;-webkit-backdrop-filter:none}.btn-glass{background:rgba(0,0,0,.45);backdrop-filter:none}}
+@media(prefers-contrast:more){.book-bar,dialog:not(.sheet){background:#fff;border:2px solid #000}dialog.sheet{background:#000;border:2px solid #fff}.sheet .hint{color:#fff}.photo::after{color:#fff}.about-text p,.card-body p{color:#000}}

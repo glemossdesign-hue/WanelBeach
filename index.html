@@ -39,31 +39,10 @@
 </section>
 
 <section class="booking-wrap" id="reserva">
-  <form class="booking" id="bookingForm" novalidate>
-    <label>Modalidade
-      <select id="fSport" required>
-        <option value="">Escolha</option>
-        <option>Vôlei de Areia</option>
-        <option>Beach Tênis</option>
-        <option>Futevôlei</option>
-      </select>
-    </label>
-    <label>Quadra
-      <select id="fCourt" required><option value="">Escolha</option></select>
-    </label>
-    <label>Data
-      <input type="date" id="fDate" required>
-    </label>
-    <div class="chips-wrap">
-      <span class="lbl">Horários (escolha uma ou mais horas)</span>
-      <div class="chips" id="fTimes" role="group" aria-label="Horários"></div>
-    </div>
-    <div class="book-foot">
-      <p class="sum" id="sumTxt" aria-live="polite"></p>
-      <button type="submit" class="btn btn-blue">Consultar disponibilidade</button>
-    </div>
-    <p class="form-msg" id="formMsg" role="status" aria-live="polite"></p>
-  </form>
+  <div class="book-bar">
+    <div><b>Reserve sua quadra</b><span>Escolha a modalidade, o dia e os horários.</span></div>
+    <button class="btn btn-blue" type="button" id="openBook">Reservar quadra</button>
+  </div>
 </section>
 
 <section class="about" id="espaco">
@@ -162,6 +141,41 @@
   </div>
   <p class="copy"><a href="#privacidade">Política de privacidade</a> &nbsp;·&nbsp; © <span id="year">2026</span> Wanel Beach. Todos os direitos reservados.</p>
 </footer>
+
+<dialog id="bookDlg" class="sheet" aria-labelledby="bookTitle">
+  <form id="bookingForm" novalidate>
+    <header class="sheet-head">
+      <h3 id="bookTitle">Reservar quadra</h3>
+      <button class="x" type="button" id="bookClose" aria-label="Fechar">×</button>
+    </header>
+    <div class="sheet-pick">
+      <label>Modalidade
+        <select id="fSport" required>
+          <option value="">Escolha</option>
+          <option>Vôlei de Areia</option>
+          <option>Beach Tênis</option>
+          <option>Futevôlei</option>
+        </select>
+      </label>
+      <label>Quadra
+        <select id="fCourt" required><option value="">Escolha</option></select>
+      </label>
+    </div>
+    <div class="sheet-body">
+      <div class="cal" id="cal"></div>
+      <input type="hidden" id="fDate">
+      <div class="times">
+        <span class="lbl">Horários</span>
+        <div class="chips" id="fTimes" role="group" aria-label="Horários"></div>
+      </div>
+    </div>
+    <footer class="sheet-foot">
+      <p class="sum" id="sumTxt" aria-live="polite"></p>
+      <button type="submit" class="btn btn-light">Continuar</button>
+    </footer>
+    <p class="form-msg" id="formMsg" role="status" aria-live="polite"></p>
+  </form>
+</dialog>
 
 <dialog id="authDlg" aria-labelledby="authTitle">
   <button class="x" id="authClose" aria-label="Fechar">×</button>

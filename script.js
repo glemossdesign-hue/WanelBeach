@@ -62,7 +62,7 @@ function renderCourts() {
         <h3>${esc(c.nome)}</h3>
         <div class="tags">${(c.modalidades || []).map((m) => `<span>${esc(m)}</span>`).join('')}</div>
         <p>${esc(c.info || '')}</p>
-        <button class="btn btn-blue" data-court="${esc(c.nome)}">Consultar horários</button>
+        <button class="btn btn-blue" data-court="${esc(c.id || c.nome)}">Consultar horários</button>
       </div>
     </article>`).join('');
   fCourt.innerHTML = '<option value="">Escolha</option>' + COURTS.map((c) => `<option>${esc(c.nome)}</option>`).join('');
@@ -97,9 +97,12 @@ async function renderChips() {
   chips.innerHTML = html; updateSum();
 }
 function updateSum() {
-  const n = picked.size;
-  const total = [...picked].reduce((s, t) => s + (prices[t] ?? PRICE_PER_HOUR), 0);
-  sum.textContent = n ? `${n} ${n > 1 ? 'horas' : 'hora'} · ${brl(total)}` : `${brl(PRICE_PER_HOUR)} por hora. Escolha uma ou mais horas seguidas.`;
+  const n = picked.size, times = [...picked].sort();
+  if (!n) { sum.textContent = `${brl(PRICE_PER_HOUR)} por hora. Escolha o dia e uma ou mais horas seguidas.`; return; }
+  const total = times.reduce((s, t) => s + (prices[t] ?? PRICE_PER_HOUR), 0);
+  const day = new Date($('#fDate').value + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const end = `${String(parseInt(times[n - 1], 10) + 1).padStart(2, '0')}:00`;
+  sum.textContent = `Sua reserva: ${day}, ${times[0]}–${end} · ${brl(total)}`;
 }
 function fillCourts() {
   const s = $('#fSport').value;
@@ -125,13 +128,18 @@ $('#fDate').addEventListener('change', renderChips);
 const today = new Date(); today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
 $('#fDate').min = today.toISOString().slice(0, 10);
 
-/* Botões "Agendar horário" / "Consultar horários" */
+/* Botões de reservar: abrem a janela de reserva */
 document.addEventListener('click', (e) => {
+  if (e.target.closest('a[href="#reserva"]')) { e.preventDefault(); openBook(); return; }
   const b = e.target.closest('[data-sport],[data-court]');
   if (!b) return;
-  if (b.dataset.sport) $('#fSport').value = b.dataset.sport;
+  if (b.dataset.sport) {
+    const s = LIVE ? (SPORTS.find((x) => x.name.toLowerCase() === b.dataset.sport.toLowerCase()) || {}).id : b.dataset.sport;
+    if (s) $('#fSport').value = s;
+    fillCourts();
+  }
   if (b.dataset.court) fCourt.value = b.dataset.court;
-  $('#reserva').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  openBook(); renderChips();
 });
 
 /* Formulário de reserva */
@@ -151,9 +159,12 @@ $('#bookingForm').addEventListener('submit', async (e) => {
   msg.textContent = 'Reservando…';
   const { data, error } = await sb.rpc('create_booking', { p_court_id: $('#fCourt').value, p_sport_id: $('#fSport').value, p_booking_date: $('#fDate').value, p_start_time: times[0], p_duration_minutes: times.length * 60 });
   if (error) { msg.textContent = fail(error); renderChips(); return; }
-  const until = new Date(data.hold_expires_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-  msg.textContent = `Horário guardado para você até ${until}. Total: ${brl(Number(data.total_price))}. Falta só o pagamento.`;
-  renderChips();
+  msg.textContent = 'Reserva guardada. Abrindo o pagamento seguro…';
+  const { data: ses } = await sb.auth.getSession();
+  const r = await fetch('/api/create-checkout', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + ses.session.access_token }, body: JSON.stringify({ booking_id: data.id }) });
+  const out = await r.json().catch(() => ({}));
+  if (!r.ok || !out.url) { msg.textContent = 'Seu horário ficou guardado por alguns minutos, mas não foi possível abrir o pagamento. Tente novamente.'; renderChips(); return; }
+  location.href = out.url;
 });
 document.querySelectorAll('#bookingForm select,#bookingForm input').forEach((f) => f.addEventListener('change', () => f.classList.remove('err')));
 
@@ -197,6 +208,32 @@ document.querySelectorAll('.photo').forEach(loadPhoto);
 
 /* Horário de funcionamento na seção Localização */
 $('#hoursList').innerHTML = [1, 2, 3, 4, 5, 6, 0].map((d) => `<li><span>${DAY_NAMES[d]}</span><b>${OPEN_HOURS[d][0]}–${OPEN_HOURS[d][1]}</b></li>`).join('');
+
+/* ===== JANELA DE RESERVA (calendário + horários) ===== */
+const bookDlg = $('#bookDlg'), cal = $('#cal');
+const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const calMonth = new Date(); calMonth.setDate(1); calMonth.setHours(0, 0, 0, 0);
+const thisMonth = new Date(calMonth);
+function renderCal() {
+  const y = calMonth.getFullYear(), m = calMonth.getMonth(), sel = $('#fDate').value;
+  const now = new Date(); now.setHours(0, 0, 0, 0);
+  let h = `<div class="cal-head"><button type="button" class="nav-m" data-d="-1" aria-label="Mês anterior" ${calMonth <= thisMonth ? 'disabled' : ''}>‹</button><b>${MONTHS[m]} de ${y}</b><button type="button" class="nav-m" data-d="1" aria-label="Próximo mês">›</button></div><div class="cal-grid">`;
+  h += ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((d) => `<span class="wd">${d}</span>`).join('') + '<i></i>'.repeat(new Date(y, m, 1).getDay());
+  for (let d = 1, n = new Date(y, m + 1, 0).getDate(); d <= n; d++) {
+    const dt = new Date(y, m, d), iso = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    h += `<button type="button" class="day${iso === sel ? ' on' : ''}${+dt === +now ? ' today' : ''}" data-iso="${iso}" ${dt < now ? 'disabled' : ''}>${d}</button>`;
+  }
+  cal.innerHTML = h + '</div>';
+}
+cal.addEventListener('click', (e) => {
+  const n = e.target.closest('.nav-m'), d = e.target.closest('.day');
+  if (n) { calMonth.setMonth(calMonth.getMonth() + Number(n.dataset.d)); renderCal(); }
+  if (d) { $('#fDate').value = d.dataset.iso; $('#fDate').dispatchEvent(new Event('change')); renderCal(); }
+});
+function openBook() { renderCal(); if (!bookDlg.open) bookDlg.showModal(); }
+$('#openBook').addEventListener('click', openBook);
+$('#bookClose').addEventListener('click', () => bookDlg.close());
+bookDlg.addEventListener('click', (e) => { if (e.target === bookDlg) bookDlg.close(); });
 
 /* ===== CATÁLOGO DO BANCO ===== */
 async function loadCatalog() {
@@ -283,5 +320,9 @@ if (sb) {
   });
 }
 loadCatalog();
+if (new URLSearchParams(location.search).get('pagamento') === 'ok') {
+  history.replaceState(null, '', location.pathname);
+  alert('Pagamento recebido! Sua reserva será confirmada em instantes. Veja em "Minha conta".');
+}
 
 $('#year').textContent = new Date().getFullYear();
