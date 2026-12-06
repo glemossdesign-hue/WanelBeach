@@ -1,0 +1,7 @@
+worker.js
+wrangler.jsonc
+.assetsignore
+.gitignore
+GUIA-DEPLOY.md
+functions
+node_modules
