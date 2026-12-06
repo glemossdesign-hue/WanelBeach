@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Painel | Wanel Beach</title>
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<header class="top"><b>WANEL BEACH</b><span>Painel do dono</span><button id="out" class="ghost" type="button" hidden>Sair</button></header>
+<main>
+  <section id="login" class="card narrow" hidden>
+    <h1>Entrar no painel</h1>
+    <form id="loginForm">
+      <input id="email" type="email" placeholder="E-mail" autocomplete="email" required>
+      <input id="pass" type="password" placeholder="Senha" autocomplete="current-password" required>
+      <button class="btn" type="submit">Entrar</button>
+    </form>
+    <p id="loginMsg" role="status"></p>
+  </section>
+  <section id="panel" hidden>
+    <div class="bar">
+      <div class="seg" id="range"><button type="button" data-r="day" class="on">Dia</button><button type="button" data-r="week">7 dias</button></div>
+      <div class="nav">
+        <button type="button" id="prev" aria-label="Anterior">‹</button>
+        <input id="day" type="date" aria-label="Data inicial">
+        <button type="button" id="next" aria-label="Próximo">›</button>
+        <button type="button" id="today" class="ghost">Hoje</button>
+      </div>
+      <label class="chk"><input type="checkbox" id="all"> Mostrar canceladas e expiradas</label>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div id="list" aria-live="polite"></div>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>
