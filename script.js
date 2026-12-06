@@ -284,6 +284,13 @@ function renderAuth() {
 function openAuth(m) { if (!dlg.open) { setMode(user ? 'login' : m || 'login'); renderAuth(); dlg.showModal(); } }
 if (sb) {
   $('#authBtn').addEventListener('click', () => openAuth('login'));
+  $('#aPassBtn').addEventListener('click', () => {
+    const p = $('#aPass'), b = $('#aPassBtn'), show = p.type === 'password';
+    p.type = show ? 'text' : 'password';
+    b.textContent = show ? 'Ocultar' : 'Mostrar';
+    b.setAttribute('aria-pressed', show);
+    b.setAttribute('aria-label', show ? 'Ocultar senha' : 'Mostrar senha');
+  });
   $('#authClose').addEventListener('click', () => dlg.close());
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
   $('#authTabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setMode(b.dataset.mode); });
@@ -300,9 +307,17 @@ if (sb) {
       const name = $('#aName').value.trim();
       if (name.length < 3) { aMsg.textContent = 'Informe seu nome completo.'; return; }
       r = await sb.auth.signUp({ email, password, options: { data: { full_name: name, phone: $('#aPhone').value.trim() }, emailRedirectTo: location.origin + location.pathname } });
-      if (!r.error && !r.data.session) { aMsg.textContent = 'Conta criada! Confirme seu e-mail para entrar.'; return; }
+      if (!r.error && !r.data.session) { aMsg.textContent = 'Conta criada! Enviamos um e-mail de confirmação: abra a mensagem e clique no link para entrar.'; return; }
     } else r = await sb.auth.signInWithPassword({ email, password });
-    if (r.error) aMsg.textContent = /invalid login/i.test(r.error.message) ? 'E-mail ou senha incorretos.' : 'Não foi possível concluir. Confira os dados.';
+    if (r.error) {
+      const m = r.error.message || '';
+      aMsg.textContent = /already registered|already exists/i.test(m) ? 'Este e-mail já tem conta. Use a aba Entrar.'
+        : /rate limit/i.test(m) ? 'Muitas tentativas seguidas. Aguarde alguns minutos e tente de novo.'
+        : /not confirmed/i.test(m) ? 'Confirme seu e-mail antes de entrar. Procure a mensagem na sua caixa de entrada.'
+        : /invalid login/i.test(m) ? 'E-mail ou senha incorretos.'
+        : /password/i.test(m) ? 'Senha muito fraca. Use pelo menos 8 caracteres.'
+        : 'Não foi possível concluir. Confira os dados.';
+    }
   });
   $('#aForgot').addEventListener('click', async () => {
     const email = $('#aEmail').value.trim();

@@ -67,8 +67,13 @@ $('#loginForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   $('#loginMsg').textContent = '';
   const { error } = await sb.auth.signInWithPassword({ email: $('#email').value.trim(), password: $('#pass').value });
-  if (error) { $('#loginMsg').textContent = 'E-mail ou senha incorretos.'; return; }
+  if (error) { $('#loginMsg').textContent = /not confirmed/i.test(error.message) ? 'Confirme seu e-mail antes de entrar.' : /rate limit/i.test(error.message) ? 'Muitas tentativas. Aguarde alguns minutos.' : 'E-mail ou senha incorretos.'; return; }
   boot();
+});
+$('#passBtn').addEventListener('click', () => {
+  const p = $('#pass'), b = $('#passBtn'), show = p.type === 'password';
+  p.type = show ? 'text' : 'password'; b.textContent = show ? 'Ocultar' : 'Mostrar';
+  b.setAttribute('aria-pressed', show); b.setAttribute('aria-label', show ? 'Ocultar senha' : 'Mostrar senha');
 });
 $('#out').addEventListener('click', async () => { await sb.auth.signOut(); show('login'); });
 $('#range').addEventListener('click', (e) => {

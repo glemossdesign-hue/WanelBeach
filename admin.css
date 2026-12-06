@@ -17,6 +17,8 @@ button:active{transform:scale(.96);transition-duration:.08s}
 form{display:grid;gap:.7rem}
 input{font:inherit;padding:.8rem 1rem;border:1px solid transparent;border-radius:14px;background:rgba(0,0,0,.05)}
 input:focus-visible,button:focus-visible{outline:3px solid rgba(217,164,65,.7);outline-offset:2px}
+.pw{display:flex;align-items:center;position:relative}.pw input{width:100%;padding-right:5.5rem}
+.pw-btn{position:absolute;right:.5rem;border:0;background:none;color:#1f5fa8;font-weight:500;font-size:.9rem;padding:.45rem .7rem;border-radius:980px}
 #loginMsg{margin-top:.8rem;font-size:.92rem;color:#c0392b}
 .bar{display:flex;flex-wrap:wrap;gap:.75rem 1.25rem;align-items:center;margin-bottom:1rem}
 .seg{display:flex;background:rgba(0,0,0,.07);border-radius:980px;padding:.2rem}
