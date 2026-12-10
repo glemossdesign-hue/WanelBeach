@@ -335,9 +335,14 @@ if (sb) {
   });
 }
 loadCatalog();
-if (new URLSearchParams(location.search).get('pagamento') === 'ok') {
-  history.replaceState(null, '', location.pathname);
-  alert('Pagamento recebido! Sua reserva será confirmada em instantes. Veja em "Minha conta".');
+{
+  const pg = new URLSearchParams(location.search).get('pagamento');
+  if (pg) {
+    history.replaceState(null, '', location.pathname);
+    if (pg === 'ok') alert('Pagamento recebido! Sua reserva será confirmada em instantes. Veja em "Minha conta".');
+    else if (pg === 'pendente') alert('Estamos aguardando a confirmação do pagamento. Sua reserva será confirmada assim que ele for aprovado.');
+    else if (pg === 'cancelado') alert('O pagamento não foi concluído. Se ainda quiser, escolha o horário e tente de novo.');
+  }
 }
 
 $('#year').textContent = new Date().getFullYear();

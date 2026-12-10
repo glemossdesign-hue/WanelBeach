@@ -1,13 +1,13 @@
-// Servidor do Wanel Beach (Cloudflare Worker): cria o pagamento no Stripe e confirma a reserva quando o Stripe avisa que foi pago.
-// Chaves secretas ficam nas variáveis do projeto na Cloudflare, nunca neste arquivo.
+// Servidor do Wanel Beach (Cloudflare Worker): cria a cobrança no Mercado Pago e confirma a reserva
+// quando o Mercado Pago avisa que o pagamento foi aprovado. Chaves secretas ficam nas variáveis da Cloudflare.
+const MP = 'https://api.mercadopago.com';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const out = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json' } });
+const sbHeaders = (env, extra = {}) => ({ apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, 'Content-Type': 'application/json', ...extra });
+
 async function createCheckout(request, env) {
   try {
-    const db = (path, init = {}) => fetch(`${env.SUPABASE_URL}${path}`, {
-      ...init,
-      headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, 'Content-Type': 'application/json', ...(init.headers || {}) }
-    });
+    const db = (path, init = {}) => fetch(`${env.SUPABASE_URL}${path}`, { ...init, headers: sbHeaders(env, init.headers) });
 
     // Quem está pedindo? Confere o login direto no Supabase (nunca confia só no navegador).
     const token = (request.headers.get('Authorization') || '').replace(/^Bearer /, '');
@@ -26,85 +26,73 @@ async function createCheckout(request, env) {
 
     const ins = await db('/rest/v1/payments', {
       method: 'POST', headers: { Prefer: 'return=representation' },
-      body: JSON.stringify({ booking_id: b.id, user_id: uid, amount: b.total_price, payment_provider: 'stripe', status: 'pending' })
+      body: JSON.stringify({ booking_id: b.id, user_id: uid, amount: b.total_price, payment_provider: 'mercadopago', status: 'pending' })
     });
     if (!ins.ok) throw new Error(await ins.text());
     const [pay] = await ins.json();
 
     const site = new URL(request.url).origin;
-    const form = new URLSearchParams({
-      mode: 'payment',
-      'payment_method_types[0]': 'card',
-      'payment_method_types[1]': 'pix',
-      'payment_method_options[pix][expires_after_seconds]': '900',
-      expires_at: String(Math.floor(Date.now() / 1000) + 1800),
-      'line_items[0][quantity]': '1',
-      'line_items[0][price_data][currency]': 'brl',
-      'line_items[0][price_data][unit_amount]': String(Math.round(Number(b.total_price) * 100)),
-      'line_items[0][price_data][product_data][name]': 'Reserva Wanel Beach',
-      'line_items[0][price_data][product_data][description]': `${b.booking_date} · ${b.start_time.slice(0, 5)}–${b.end_time.slice(0, 5)}`,
-      'metadata[payment_id]': pay.id,
-      'metadata[booking_id]': b.id,
-      'payment_intent_data[metadata][payment_id]': pay.id,
-      'payment_intent_data[metadata][booking_id]': b.id,
-      success_url: `${site}/?pagamento=ok`,
-      cancel_url: `${site}/?pagamento=cancelado`
+    const res = await fetch(`${MP}/checkout/preferences`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.MP_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        items: [{ id: b.id, title: 'Reserva Wanel Beach', description: `${b.booking_date} · ${b.start_time.slice(0, 5)}–${b.end_time.slice(0, 5)}`, quantity: 1, currency_id: 'BRL', unit_price: Number(b.total_price) }],
+        external_reference: pay.id,
+        notification_url: `${site}/api/mp-webhook`,
+        back_urls: { success: `${site}/?pagamento=ok`, pending: `${site}/?pagamento=pendente`, failure: `${site}/?pagamento=cancelado` },
+        auto_return: 'approved',
+        statement_descriptor: 'WANEL BEACH'
+      })
     });
-    const res = await fetch('https://api.stripe.com/v1/checkout/sessions', {
-      method: 'POST', headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, 'Content-Type': 'application/x-www-form-urlencoded' }, body: form
-    });
-    const session = await res.json();
-    if (!res.ok) throw new Error(JSON.stringify(session.error));
-    await db(`/rest/v1/payments?id=eq.${pay.id}`, { method: 'PATCH', body: JSON.stringify({ provider_transaction_id: session.id }) });
-    return out({ url: session.url });
+    const pref = await res.json();
+    if (!res.ok) throw new Error(JSON.stringify(pref));
+    await db(`/rest/v1/payments?id=eq.${pay.id}`, { method: 'PATCH', body: JSON.stringify({ provider_transaction_id: String(pref.id) }) });
+    return out({ url: pref.init_point });
   } catch (e) {
     console.error(e);
     return out({ error: 'checkout_failed' }, 500);
   }
 }
 
-// Só aceita avisos com a assinatura verdadeira do Stripe (e recentes).
-async function validSignature(raw, header, secret) {
-  const items = (header || '').split(',').map((s) => s.split('='));
-  const t = (items.find((i) => i[0] === 't') || [])[1];
-  const sigs = items.filter((i) => i[0] === 'v1').map((i) => i[1]);
-  if (!t || !sigs.length || Math.abs(Date.now() / 1000 - Number(t)) > 300) return false;
+// Confere a assinatura do aviso (HMAC com a chave secreta do webhook).
+async function validSignature(request, dataId, secret) {
+  const parts = Object.fromEntries((request.headers.get('x-signature') || '').split(',').map((s) => s.trim().split('=')));
+  if (!dataId || !parts.ts || !parts.v1 || !secret) return false;
+  const manifest = `id:${dataId};request-id:${request.headers.get('x-request-id') || ''};ts:${parts.ts};`;
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${t}.${raw}`)));
-  const hex = [...mac].map((b) => b.toString(16).padStart(2, '0')).join('');
-  return sigs.some((s) => s.length === hex.length && [...s].reduce((d, ch, i) => d | (ch.charCodeAt(0) ^ hex.charCodeAt(i)), 0) === 0);
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(manifest)));
+  const hex = [...mac].map((x) => x.toString(16).padStart(2, '0')).join('');
+  return parts.v1.length === hex.length && [...parts.v1].reduce((d, ch, i) => d | (ch.charCodeAt(0) ^ hex.charCodeAt(i)), 0) === 0;
 }
 
-async function stripeWebhook(request, env) {
-  const raw = await request.text();
-  if (!(await validSignature(raw, request.headers.get('Stripe-Signature'), env.STRIPE_WEBHOOK_SECRET))) {
-    return out({ error: 'invalid_signature' }, 400);
-  }
-  const event = JSON.parse(raw);
-  const s = event.data.object;
-  // Cartão: pago na hora. Pix: pago depois (async_payment_succeeded).
-  const paid = (event.type === 'checkout.session.completed' && s.payment_status === 'paid') || event.type === 'checkout.session.async_payment_succeeded';
-  if (!paid) return out({ ignored: true });
+async function mpWebhook(request, env) {
+  const url = new URL(request.url);
+  const dataId = (url.searchParams.get('data.id') || '').toLowerCase();
+  if (!(await validSignature(request, dataId, env.MP_WEBHOOK_SECRET))) return out({ error: 'invalid_signature' }, 401);
+  if (url.searchParams.get('type') !== 'payment') return out({ ignored: true });
 
   try {
-    const r = await fetch(`https://api.stripe.com/v1/payment_intents/${encodeURIComponent(s.payment_intent)}?expand[]=latest_charge`, {
-      headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}` }
-    });
-    const pi = await r.json();
-    if (!r.ok) throw new Error(JSON.stringify(pi.error));
-    const d = pi.latest_charge && pi.latest_charge.payment_method_details;
-    const method = d && d.type === 'pix' ? 'PIX' : d && d.card && d.card.funding === 'debit' ? 'DEBIT_CARD' : 'CREDIT_CARD';
+    // Não confiamos no corpo do aviso: perguntamos direto ao Mercado Pago o que aconteceu com esse pagamento.
+    const r = await fetch(`${MP}/v1/payments/${encodeURIComponent(dataId)}`, { headers: { Authorization: `Bearer ${env.MP_ACCESS_TOKEN}` } });
+    const p = await r.json();
+    if (!r.ok) return out({ error: 'payment_lookup_failed' }, 502);  // o Mercado Pago tenta de novo
+    if (p.status !== 'approved' || !UUID.test(p.external_reference || '')) return out({ ignored: true, status: p.status });
 
+    // O valor pago precisa ser igual ao valor da reserva.
+    const q = await fetch(`${env.SUPABASE_URL}/rest/v1/payments?id=eq.${p.external_reference}&select=amount`, { headers: sbHeaders(env) });
+    const [row] = q.ok ? await q.json() : [];
+    if (!row || Number(row.amount) !== Number(p.transaction_amount)) return out({ error: 'amount_mismatch' }, 400);
+
+    const method = p.payment_method_id === 'pix' ? 'PIX' : p.payment_type_id === 'debit_card' ? 'DEBIT_CARD' : p.payment_type_id === 'credit_card' ? 'CREDIT_CARD' : null;
     const rpc = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/confirm_booking_payment`, {
-      method: 'POST',
-      headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ p_payment_id: s.metadata.payment_id, p_provider: 'stripe', p_provider_transaction_id: pi.id, p_event_id: event.id, p_method: method })
+      method: 'POST', headers: sbHeaders(env),
+      body: JSON.stringify({ p_payment_id: p.external_reference, p_provider: 'mercadopago', p_provider_transaction_id: String(p.id), p_event_id: `mp:${p.id}:approved`, p_method: method })
     });
     if (!rpc.ok) throw new Error(await rpc.text());
     return out(await rpc.json());
   } catch (e) {
     console.error(e);
-    return out({ error: 'processing_failed' }, 500);  // o Stripe tenta de novo
+    return out({ error: 'processing_failed' }, 500);
   }
 }
 
@@ -112,7 +100,7 @@ export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
     if (request.method === 'POST' && pathname === '/api/create-checkout') return createCheckout(request, env);
-    if (request.method === 'POST' && pathname === '/api/stripe-webhook') return stripeWebhook(request, env);
+    if (request.method === 'POST' && pathname === '/api/mp-webhook') return mpWebhook(request, env);
     return out({ error: 'not_found' }, 404);
   }
 };

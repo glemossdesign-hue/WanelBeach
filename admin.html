@@ -4,36 +4,66 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Painel | Wanel Beach</title>
+<title>Agenda | Wanel Beach</title>
 <link rel="stylesheet" href="admin.css">
 </head>
 <body>
-<header class="top"><b>WANEL BEACH</b><span>Painel do dono</span><button id="out" class="ghost" type="button" hidden>Sair</button></header>
-<main>
-  <section id="login" class="card narrow" hidden>
-    <h1>Entrar no painel</h1>
+<section id="login" class="login" hidden>
+  <div class="lcard">
+    <b class="brand">WANEL <span>BEACH</span></b>
+    <h1>Painel do dono</h1>
     <form id="loginForm">
       <input id="email" type="email" placeholder="E-mail" autocomplete="email" required>
       <div class="pw"><input id="pass" type="password" placeholder="Senha" autocomplete="current-password" required><button type="button" class="pw-btn" id="passBtn" aria-label="Mostrar senha" aria-pressed="false">Mostrar</button></div>
       <button class="btn" type="submit">Entrar</button>
     </form>
     <p id="loginMsg" role="status"></p>
-  </section>
-  <section id="panel" hidden>
-    <div class="bar">
-      <div class="seg" id="range"><button type="button" data-r="day" class="on">Dia</button><button type="button" data-r="week">7 dias</button></div>
-      <div class="nav">
-        <button type="button" id="prev" aria-label="Anterior">‹</button>
-        <input id="day" type="date" aria-label="Data inicial">
-        <button type="button" id="next" aria-label="Próximo">›</button>
-        <button type="button" id="today" class="ghost">Hoje</button>
+  </div>
+</section>
+
+<div class="app" id="app" hidden>
+  <aside class="side">
+    <div class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 3c3 3 3 15 0 18M3 12h18"/></svg></div>
+    <button class="ico on" type="button" aria-label="Agenda" aria-current="page"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg></button>
+    <button class="ico out" id="out" type="button" aria-label="Sair"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 8l-4 4 4 4M6 12h10"/></svg></button>
+  </aside>
+  <div class="main">
+    <header class="head">
+      <h1>Wanel Beach</h1>
+      <div class="pills" id="view"><button type="button" data-v="day">Diário</button><button type="button" data-v="week" class="on">Semanal</button></div>
+      <span class="who" id="who" title="Administrador">A</span>
+    </header>
+    <div class="title">
+      <div><h2>Agenda de quadras</h2><p>Todas as reservas em um só lugar</p></div>
+      <div class="kpis">
+        <div><small>Confirmadas</small><b id="kConf">0</b></div>
+        <div><small>Valor confirmado</small><b id="kVal">R$ 0</b></div>
+        <div><small>Aguardando</small><b id="kPend">0</b></div>
       </div>
-      <label class="chk"><input type="checkbox" id="all"> Mostrar canceladas e expiradas</label>
     </div>
-    <div class="stats" id="stats"></div>
-    <div id="list" aria-live="polite"></div>
-  </section>
-</main>
+    <div class="cols">
+      <div class="left">
+        <div class="mini" id="mini"></div>
+        <div class="legend">
+          <b>Legenda</b>
+          <span><i class="dot confirmed"></i>Confirmada</span>
+          <span><i class="dot pending_payment"></i>Aguardando pagamento</span>
+          <label class="chk"><input type="checkbox" id="all"> Mostrar canceladas e expiradas</label>
+        </div>
+      </div>
+      <div class="board">
+        <div class="bhead"><b id="rangeTitle"></b><div class="bnav"><button type="button" id="today" class="lnk">Hoje</button><button type="button" id="prev" aria-label="Anterior">‹</button><button type="button" id="next" aria-label="Próximo">›</button></div></div>
+        <div class="gridwrap" id="gridwrap"><div id="grid"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<dialog id="detail" aria-labelledby="dTitle">
+  <button type="button" class="x" id="dClose" aria-label="Fechar">×</button>
+  <div id="dBody"></div>
+</dialog>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="admin.js"></script>
 </body>
