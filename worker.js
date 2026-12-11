@@ -5,6 +5,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const out = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json' } });
 const sbHeaders = (env, extra = {}) => ({ apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, 'Content-Type': 'application/json', ...extra });
 
+// Sites autorizados a pedir pagamento a este servidor: o próprio endereço e os listados em ALLOWED_ORIGINS (separados por vírgula).
+function allowedOrigin(request, env) {
+  const o = request.headers.get('Origin');
+  const list = (env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim().replace(/\/$/, '')).filter(Boolean);
+  return o && (o === new URL(request.url).origin || list.includes(o)) ? o : null;
+}
+
 async function createCheckout(request, env) {
   try {
     const db = (path, init = {}) => fetch(`${env.SUPABASE_URL}${path}`, { ...init, headers: sbHeaders(env, init.headers) });
@@ -31,7 +38,8 @@ async function createCheckout(request, env) {
     if (!ins.ok) throw new Error(await ins.text());
     const [pay] = await ins.json();
 
-    const site = new URL(request.url).origin;
+    const site = new URL(request.url).origin;            // este servidor (recebe os avisos do Mercado Pago)
+    const back = allowedOrigin(request, env) || site;     // site onde o cliente volta depois de pagar
     const res = await fetch(`${MP}/checkout/preferences`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${env.MP_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
@@ -39,7 +47,7 @@ async function createCheckout(request, env) {
         items: [{ id: b.id, title: 'Reserva Wanel Beach', description: `${b.booking_date} · ${b.start_time.slice(0, 5)}–${b.end_time.slice(0, 5)}`, quantity: 1, currency_id: 'BRL', unit_price: Number(b.total_price) }],
         external_reference: pay.id,
         notification_url: `${site}/api/mp-webhook`,
-        back_urls: { success: `${site}/?pagamento=ok`, pending: `${site}/?pagamento=pendente`, failure: `${site}/?pagamento=cancelado` },
+        back_urls: { success: `${back}/?pagamento=ok`, pending: `${back}/?pagamento=pendente`, failure: `${back}/?pagamento=cancelado` },
         auto_return: 'approved',
         statement_descriptor: 'WANEL BEACH'
       })
@@ -99,7 +107,16 @@ async function mpWebhook(request, env) {
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
-    if (request.method === 'POST' && pathname === '/api/create-checkout') return createCheckout(request, env);
+    const origin = allowedOrigin(request, env);
+    const cors = origin ? { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Max-Age': '86400', Vary: 'Origin' } : {};
+    if (pathname === '/api/create-checkout') {
+      if (request.method === 'OPTIONS') return new Response(null, { status: origin ? 204 : 403, headers: cors });
+      if (request.method === 'POST') {
+        const res = await createCheckout(request, env);
+        const h = new Headers(res.headers); Object.entries(cors).forEach(([k, v]) => h.set(k, v));
+        return new Response(res.body, { status: res.status, headers: h });
+      }
+    }
     if (request.method === 'POST' && pathname === '/api/mp-webhook') return mpWebhook(request, env);
     return out({ error: 'not_found' }, 404);
   }
